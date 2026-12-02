@@ -1,0 +1,10 @@
+{
+  "clocks": ["clk_a", "clk_b"],
+  "async_resets": ["arst_n"],
+  "port_domains": {
+    "a_*": "clk_a",
+    "rst_a_n": "clk_a",
+    "b_*": "clk_b",
+    "rst_b_n": "clk_b"
+  }
+}

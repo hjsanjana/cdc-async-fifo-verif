@@ -1,0 +1,82 @@
+[
+  {
+    "id": "binary_pointer_crossing",
+    "desc": "Read pointer crosses to the write domain in binary and is Gray-encoded after the synchronizer",
+    "file": "async_fifo.sv",
+    "find": "  cdc_sync #(.WIDTH(ADDR_W + 1), .STAGES(SYNC_STAGES)) u_sync_r2w (\n    .clk(wclk), .rst_n(wrst_n), .d(rgray), .q(rgray_sync)\n  );",
+    "replace": "  logic [ADDR_W:0] rbin_sync;\n  cdc_sync #(.WIDTH(ADDR_W + 1), .STAGES(SYNC_STAGES)) u_sync_r2w (\n    .clk(wclk), .rst_n(wrst_n), .d(rbin), .q(rbin_sync)\n  );\n  assign rgray_sync = bin2gray(rbin_sync);",
+    "expect": "dynamic, only with metastability injection"
+  },
+  {
+    "id": "full_single_msb",
+    "desc": "Full detection inverts only the pointer MSB instead of the two MSBs (Gray-code full condition)",
+    "file": "async_fifo.sv",
+    "find": "      wfull <= (wgray_nxt == {~rgray_sync[ADDR_W:ADDR_W-1], rgray_sync[ADDR_W-2:0]});",
+    "replace": "      wfull <= (wgray_nxt == {~rgray_sync[ADDR_W], rgray_sync[ADDR_W-1:0]});",
+    "expect": "dynamic"
+  },
+  {
+    "id": "empty_from_current_ptr",
+    "desc": "Empty computed from the current read pointer instead of the next one (one-cycle-late empty)",
+    "file": "async_fifo.sv",
+    "find": "      rempty <= (rgray_nxt == wgray_sync);",
+    "replace": "      rempty <= (rgray == wgray_sync);",
+    "expect": "dynamic"
+  },
+  {
+    "id": "single_stage_sync",
+    "desc": "Pointer synchronizers instantiated with one flop stage",
+    "file": "async_fifo.sv",
+    "find": "  parameter int unsigned SYNC_STAGES = 2",
+    "replace": "  parameter int unsigned SYNC_STAGES = 1",
+    "expect": "static (structural CDC check); functionally invisible in RTL simulation"
+  },
+  {
+    "id": "pulse_sync_level",
+    "desc": "Pulse synchronizer passes the raw pulse through the synchronizer (no toggle conversion)",
+    "file": "cdc_primitives.sv",
+    "find": "    else if (src_pulse) src_toggle <= ~src_toggle;",
+    "replace": "    else                src_toggle <= src_pulse;",
+    "expect": "dynamic, fast-to-slow ratios"
+  },
+  {
+    "id": "handshake_unheld_data",
+    "desc": "Handshake destination captures the live source data instead of the held copy",
+    "file": "cdc_primitives.sv",
+    "find": "      if (req_s && !req_d) dst_data <= hold;   // hold is quasi-static here",
+    "replace": "      if (req_s && !req_d) dst_data <= src_data;",
+    "expect": "dynamic + static"
+  },
+  {
+    "id": "handshake_early_ready",
+    "desc": "Handshake source becomes ready before the acknowledge returns low (4-phase protocol broken)",
+    "file": "cdc_primitives.sv",
+    "find": "  assign src_ready = !req && !ack_s;",
+    "replace": "  assign src_ready = !req;",
+    "expect": "dynamic"
+  },
+  {
+    "id": "reset_sync_bypassed",
+    "desc": "Domain A uses the raw asynchronous reset (de-assertion not synchronized)",
+    "file": "cdc_subsystem.sv",
+    "find": "  cdc_reset_sync u_rst_a (.clk(clk_a), .arst_n(arst_n), .rst_n(rst_a_n));",
+    "replace": "  assign rst_a_n = arst_n;",
+    "expect": "static (structural CDC check)"
+  },
+  {
+    "id": "logic_before_sync",
+    "desc": "Event toggle combined with the source pulse before the synchronizer (glitch path)",
+    "file": "cdc_primitives.sv",
+    "find": "    .clk(dst_clk), .rst_n(dst_rst_n), .d(src_toggle), .q(dst_toggle_s)",
+    "replace": "    .clk(dst_clk), .rst_n(dst_rst_n), .d(src_toggle ^ src_pulse), .q(dst_toggle_s)",
+    "expect": "static (structural CDC check)"
+  },
+  {
+    "id": "overflow_not_sticky",
+    "desc": "Overflow flag clears itself instead of staying set",
+    "file": "async_fifo.sv",
+    "find": "      if (winc && wfull) woverflow <= 1'b1;",
+    "replace": "      woverflow <= winc && wfull;",
+    "expect": "dynamic"
+  }
+]

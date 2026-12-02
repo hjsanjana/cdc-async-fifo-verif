@@ -1,0 +1,18 @@
+[
+  {
+    "dest": "b_cfg_data*",
+    "rule": "UNSYNC",
+    "reason": "MCP handshake: hold register is stable while req is high (SVA a_hold_stable_while_req); captured only on the synchronized req edge",
+    "from": [
+      "u_cfg.hold*"
+    ]
+  },
+  {
+    "dest": "b_rd_data*",
+    "rule": "UNSYNC_OUTPUT",
+    "reason": "FIFO storage read: an entry is written >= 2 rclk cycles before the synchronized Gray write pointer makes it readable",
+    "from": [
+      "u_fifo.mem*"
+    ]
+  }
+]
